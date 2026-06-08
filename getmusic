@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+import os
+import sys
+import yt_dlp
+
+def search_youtube(query, max_results=5):
+    print("Loading...")
+    ydl_opts = {
+        "quiet": True,
+        "skip_download": True,
+    }
+    search_query = f"ytsearch{max_results}:{query}"
+    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        info = ydl.extract_info(search_query, download=False)
+        results = info.get("entries", [])
+        for i, entry in enumerate(results, 1):
+            print(f"{i}. {entry['title']} ({entry['webpage_url']})")
+        return results
+
+def download_audio(input_str):
+    output_dir = os.path.expanduser("~/Music")
+    os.makedirs(output_dir, exist_ok=True)
+
+    # Determine if input is URL or search query
+    if input_str.startswith("http://") or input_str.startswith("https://"):
+        url = input_str
+    else:
+        results = search_youtube(input_str, max_results=1)
+        if not results:
+            print("No results found.")
+            return
+        url = results[0]["webpage_url"]
+
+    print("Loading...")
+    print(f"Starting download for {url}...")
+
+    ydl_opts = {
+        "format": "bestaudio/best",
+        "outtmpl": os.path.join(output_dir, "%(title)s.%(ext)s"),
+        "noplaylist": True,
+        "quiet": False,
+        "postprocessors": [{
+            "key": "FFmpegExtractAudio",
+            "preferredcodec": "mp3",
+            "preferredquality": "192",
+        }],
+    }
+
+    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        # Get the info dict to know the final filename
+        info_dict = ydl.extract_info(url, download=False)
+        filename = ydl.prepare_filename(info_dict)
+        # After audio conversion, change extension to mp3
+        filename = os.path.splitext(filename)[0] + ".mp3"
+
+        ydl.download([url])
+
+    print(f"done, at {filename}")
+
+def main():
+    if len(sys.argv) < 3:
+        print("Usage:")
+        print("  python3 yt_music.py search <query>")
+        print("  python3 yt_music.py download <url or query>")
+        sys.exit(1)
+
+    command = sys.argv[1]
+    arg = " ".join(sys.argv[2:])
+
+    if command == "search":
+        search_youtube(arg)
+    elif command == "download":
+        download_audio(arg)
+    else:
+        print("Unknown command. Use 'search' or 'download'.")
+
+if __name__ == "__main__":
+    main()
